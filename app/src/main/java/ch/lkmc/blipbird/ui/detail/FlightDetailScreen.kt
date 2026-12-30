@@ -241,7 +241,7 @@ fun FlightDetailScreen(
                     item {
                         Column(Modifier.fillMaxWidth()) {
                             Text(
-                                state.updatedAt?.let { stringResource(R.string.updated_ago, agoText(it)) }
+                                state.updatedAt?.let { stringResource(R.string.updated_ago, agoText(it, state.now)) }
                                     ?: stringResource(R.string.updated_never),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -372,8 +372,8 @@ private fun Hero(state: DetailUiState) {
         val at = state.view.nextEventAt
         if (at != null) {
             val label = when (state.view.nextEventLabel) {
-                FlightPhaseMachine.NextEvent.DEPARTS_IN -> departsInText(Duration.between(Instant.now(), at))
-                FlightPhaseMachine.NextEvent.LANDS_IN -> landsInText(Duration.between(Instant.now(), at))
+                FlightPhaseMachine.NextEvent.DEPARTS_IN -> departsInText(Duration.between(state.now, at))
+                FlightPhaseMachine.NextEvent.LANDS_IN -> landsInText(Duration.between(state.now, at))
                 FlightPhaseMachine.NextEvent.LANDED_AT -> "Landed at ${localTime(at, zoneOf(state.arrAirport?.tz))}"
                 else -> null
             }
@@ -501,7 +501,7 @@ private fun MapCard(state: DetailUiState, onInteractionChanged: (Boolean) -> Uni
             Text(
                 when {
                     fix == null -> stringResource(R.string.map_no_position)
-                    fix.seenPosAgeSec > 120 -> stringResource(R.string.last_seen_ago, agoText(fix.at))
+                    fix.seenPosAgeSec > 120 -> stringResource(R.string.last_seen_ago, agoText(fix.at, state.now))
                     else -> listOfNotNull(
                         fix.baroAltitudeFt?.let { "${"%,d".format(it.toInt())} ft" },
                         fix.groundSpeedKt?.let { "${it.toInt()} kt" },
@@ -693,8 +693,7 @@ private fun Timeline(state: DetailUiState) {
         add(entry("Landing", s.arrTimes, useRunway = true, zone = arrTz))
         add(entry("At gate", s.arrTimes, useRunway = false, zone = arrTz))
     }
-    val now = Instant.now()
-    val nextIdx = entries.indexOfFirst { it.state != NodeState.DONE && (it.shown?.isAfter(now) != false) }
+    val nextIdx = entries.indexOfFirst { it.state != NodeState.DONE && (it.shown?.isAfter(state.now) != false) }
     val hasDerived = entries.any { it.derived }
 
     SectionCard(stringResource(R.string.timeline)) {
@@ -809,6 +808,7 @@ private fun WeatherCard(state: DetailUiState) {
                 roleIcon = if (isDep) Icons.Filled.FlightTakeoff else Icons.Filled.FlightLand,
                 code = airport?.code ?: w.stationId,
                 place = airport?.city ?: airport?.name,
+                now = state.now,
             )
             if (i != state.airportWeather.lastIndex) {
                 HorizontalDivider(
@@ -826,6 +826,7 @@ private fun WeatherStation(
     roleIcon: androidx.compose.ui.graphics.vector.ImageVector,
     code: String,
     place: String?,
+    now: Instant,
 ) {
     val cs = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -853,7 +854,7 @@ private fun WeatherStation(
             )
             w.observedAt?.let {
                 Text(
-                    stringResource(R.string.observed_ago, agoText(it)),
+                    stringResource(R.string.observed_ago, agoText(it, now)),
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant.copy(alpha = 0.7f),
                 )
