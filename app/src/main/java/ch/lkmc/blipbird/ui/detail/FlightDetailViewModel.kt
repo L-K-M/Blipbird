@@ -56,6 +56,12 @@ data class DetailUiState(
     val snapshot: StatusSnapshot? = null,
     val view: FlightPhaseMachine.View =
         FlightPhaseMachine.derive(null, null, Instant.EPOCH),
+    /**
+     * The shared tick this state was derived from. Countdowns and ages read it
+     * instead of calling `Instant.now()`: before departure nothing else changes
+     * from tick to tick, and an equal state would not redraw them.
+     */
+    val now: Instant = Instant.EPOCH,
     val depAirport: AirportRef? = null,
     val arrAirport: AirportRef? = null,
     val lastFix: PositionFix? = null,
@@ -235,6 +241,7 @@ class FlightDetailViewModel @Inject constructor(
             airlineIcao = d?.airlineIcao,
             snapshot = snap,
             view = FlightPhaseMachine.derive(snap, fix, now),
+            now = now,
             depAirport = depAirport,
             arrAirport = arrAirport,
             lastFix = fix,
