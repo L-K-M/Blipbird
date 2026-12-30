@@ -28,6 +28,15 @@ object FlightDates {
     }
 
     /**
+     * The candidates that depart on [date], in the departure airport's zone.
+     * AeroAPI is asked for the days around it too, so if the flight doesn't run on
+     * [date], only its flights on other days come back. None of them is the one
+     * that was asked for, and the result is empty.
+     */
+    fun departingOn(date: LocalDate, candidates: List<StatusSnapshot>): List<StatusSnapshot> =
+        candidates.filter { matchesDepartureLocalDate(it, date) }
+
+    /**
      * Calendar-day offset of the arrival relative to the departure, each in its
      * OWN airport zone: +1 for a red-eye landing "tomorrow", -1 when the local
      * clock says you land before you left (westbound across the date line),

@@ -51,6 +51,21 @@ class FlightDatesTest {
         assertTrue(FlightDates.matchesDepartureLocalDate(s, LocalDate.of(2026, 1, 1)))
     }
 
+    @Test fun `only the flights of the requested date are candidates for it`() {
+        val shanghai = "Asia/Shanghai"
+        // 12:00 in Shanghai on July 22, 23 and 24.
+        val (before, wanted, after) = listOf(22, 23, 24).map {
+            snapshot(Instant.parse("2026-07-${it}T04:00:00Z"), shanghai)
+        }
+        val date = LocalDate.of(2026, 7, 23)
+        assertEquals(listOf(wanted), FlightDates.departingOn(date, listOf(before, wanted, after)))
+        // The flight doesn't run on the 23rd. Its neighbours are no answer.
+        assertEquals(emptyList(), FlightDates.departingOn(date, listOf(before, after)))
+        // Without a zone the date can't be checked, so the candidate stays.
+        val unknown = snapshot(Instant.parse("2026-07-24T04:00:00Z"), depTz = null)
+        assertEquals(listOf(unknown), FlightDates.departingOn(date, listOf(unknown)))
+    }
+
     @Test fun `red-eye arrives plus one day`() {
         // PEK 23:30 Jul 22 (15:30Z) → GVA 03:30 Jul 23 local (01:30Z Jul 23).
         val offset = FlightDates.arrivalDayOffset(

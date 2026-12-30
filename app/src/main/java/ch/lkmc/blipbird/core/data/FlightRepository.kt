@@ -249,8 +249,7 @@ class FlightRepository @Inject constructor(
             // Providers with UTC-window queries can return neighbouring instances;
             // keep only candidates whose scheduled departure falls on the requested
             // DEPARTURE-AIRPORT-LOCAL date (lenient when schedule/zone unknown).
-            val filtered = candidates.filter { FlightDates.matchesDepartureLocalDate(it, date) }
-            if (filtered.isNotEmpty()) candidates = filtered
+            candidates = FlightDates.departingOn(date, candidates)
         } else {
             // Dateless lookups may resolve "nearest" to tomorrow while today's
             // flight is mid-air; double-check today (departure-airport local), and
