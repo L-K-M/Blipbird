@@ -44,6 +44,11 @@ object NotificationPlanner {
             events += Event(EventType.GATE_CHANGE, "gate:$newGate", oldGate, newGate)
         }
 
+        // A cancelled or diverted flight has no departure left to be late for, or
+        // back on time for. Its own event below says what happened.
+        val departureCounts =
+            current.status != FlightStatus.CANCELLED && current.status != FlightStatus.DIVERTED
+
         // Delay vs schedule, crossing the threshold or slipping further — and the
         // happier direction: a delay shrinking by a bucket, or vanishing entirely.
         val sched = current.depTimes.scheduled
@@ -52,8 +57,9 @@ object NotificationPlanner {
         val prevDelayBucket = prev?.let { delayBucketMinutes(it) } ?: 0
         // A shrinking delay is exclusively a recovery — never also a DELAY, or the
         // user would get "delayed 20m" and "delay shortened to 20m" side by side.
-        val recovering = prevDelayBucket >= DELAY_THRESHOLD.toMinutes() && delayBucket < prevDelayBucket
-        if (!recovering && sched != null && est != null && est.isAfter(sched)) {
+        val recovering = departureCounts &&
+            prevDelayBucket >= DELAY_THRESHOLD.toMinutes() && delayBucket < prevDelayBucket
+        if (departureCounts && !recovering && sched != null && est != null && est.isAfter(sched)) {
             val delay = Duration.between(sched, est)
             if (delay >= DELAY_THRESHOLD) {
                 events += Event(
@@ -85,8 +91,8 @@ object NotificationPlanner {
         }
         // ...and its recovery: delayed status clearing without the timed path
         // ever having seen a bucket (no estimate to shrink).
-        if (prev?.status == FlightStatus.DELAYED && current.status != FlightStatus.DELAYED &&
-            current.status != FlightStatus.CANCELLED && current.status != FlightStatus.DIVERTED &&
+        if (departureCounts &&
+            prev?.status == FlightStatus.DELAYED && current.status != FlightStatus.DELAYED &&
             prevDelayBucket < DELAY_THRESHOLD.toMinutes() && !recovering
         ) {
             events += Event(
