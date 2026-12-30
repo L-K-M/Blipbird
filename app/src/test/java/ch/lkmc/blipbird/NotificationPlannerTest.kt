@@ -222,6 +222,26 @@ class NotificationPlannerTest {
         assertTrue(again.none { it.type == EventType.CANCELLED })
     }
 
+    @Test fun `a delayed flight that is cancelled or diverted is not reported as back on time`() {
+        val delayed = snapshot(estDep = sched.plus(Duration.ofMinutes(45)))
+        for ((status, type) in listOf(
+            FlightStatus.CANCELLED to EventType.CANCELLED,
+            FlightStatus.DIVERTED to EventType.DIVERTED,
+        )) {
+            // Providers drop the estimate, or leave an older one in place.
+            for (estimate in listOf(null, sched, sched.plus(Duration.ofMinutes(20)))) {
+                val events = NotificationPlanner.diff(delayed, snapshot(status = status, estDep = estimate))
+                assertEquals(listOf(type), events.map { it.type }, "$status with estimate $estimate")
+            }
+        }
+    }
+
+    @Test fun `a cancelled flight does not report a growing delay`() {
+        val delayed = snapshot(estDep = sched.plus(Duration.ofMinutes(20)))
+        val cancelled = snapshot(FlightStatus.CANCELLED, estDep = sched.plus(Duration.ofMinutes(90)))
+        assertEquals(listOf(EventType.CANCELLED), NotificationPlanner.diff(delayed, cancelled).map { it.type })
+    }
+
     @Test fun `quiet snapshot yields no events`() {
         assertTrue(NotificationPlanner.diff(snapshot(gate = "A61"), snapshot(gate = "A61")).isEmpty())
         assertNull(NotificationPlanner.diff(null, snapshot()).firstOrNull())
